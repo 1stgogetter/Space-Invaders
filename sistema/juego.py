@@ -4,6 +4,7 @@ import time
 from sistema.pantalla import Pantalla
 from sistema.controlador import Controlador
 from sistema.colisiones import Colisiones
+from sistema.puntuacion import Puntuacion
 
 from entidades.jugador import Jugador
 
@@ -45,7 +46,7 @@ class Juego:
             self.alto - 4
         )
 
-        self.puntos = 0
+        self.puntuacion = Puntuacion()
         self.nivel = 1
 
         # Control del cambio de nivel
@@ -163,7 +164,7 @@ class Juego:
         self.pantalla.limpiar()
 
         self.pantalla.dibujar_marco(
-            self.puntos,
+            self.puntuacion.puntos,
             self.nivel,
             self.jugador.vidas
         )
@@ -386,7 +387,7 @@ class Juego:
         self.pantalla.limpiar()
 
         self.pantalla.dibujar_marco(
-            self.puntos,
+            self.puntuacion.puntos,
             self.nivel,
             self.jugador.vidas
         )
@@ -495,7 +496,7 @@ class Juego:
         )
 
         # Actualizar puntuacion
-        self.puntos += puntos_obtenidos
+        self.puntuacion.sumar(puntos_obtenidos)
 
         # Detectar impactos de bombas enemigas
         self.bombas_enemigas = Colisiones.detectar_bombas(

@@ -5,6 +5,7 @@ from entidades.enemigo_jefe import EnemigoJefe
 from entidades.misil import Misil
 from entidades.bomba import Bomba
 from entidades.escudo import Escudo
+from sistema.puntuacion import Puntuacion
 
 
 def imprimir_sprite(sprite):
@@ -134,5 +135,26 @@ for fila, linea in enumerate(escudo.dibujar()):
             )
 
 assert escudo.esta_destruido()
+
+
+# Probar puntuacion
+print("\nPRUEBA DE PUNTUACION:")
+
+puntuacion = Puntuacion()
+
+assert puntuacion.puntos == 0
+
+puntuacion.sumar(10)
+puntuacion.sumar(20)
+
+print("Puntos acumulados:", puntuacion.puntos)
+
+assert puntuacion.puntos == 30
+
+puntuacion.reiniciar()
+
+print("Puntos tras reiniciar:", puntuacion.puntos)
+
+assert puntuacion.puntos == 0
 
 print("\nTODAS LAS PRUEBAS FINALIZARON.")
