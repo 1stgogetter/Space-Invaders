@@ -48,6 +48,7 @@ class Juego:
 
         self.puntuacion = Puntuacion()
         self.nivel = 1
+        self.ultimo_bono = 0
 
         # Control del cambio de nivel
         self.cambiando_nivel = False
@@ -106,19 +107,19 @@ class Juego:
 
         accion = self.controlador.leer_tecla()
 
-        if accion == "IZQUIERDA":
-
-            self.jugador.mover(
+        movimientos = {
+            "IZQUIERDA": lambda: self.jugador.mover(
                 -2, 0, self.ancho, self.alto
-            )
-
-        elif accion == "DERECHA":
-
-            self.jugador.mover(
+            ),
+            "DERECHA": lambda: self.jugador.mover(
                 2, 0, self.ancho, self.alto
-            )
+            ),
+        }
 
-        
+        if accion in movimientos:
+            movimientos[accion]()
+            return
+
         elif accion == "DISPARAR":
 
             ahora = time.monotonic()
@@ -343,6 +344,12 @@ class Juego:
 
     def iniciar_siguiente_nivel(self):
 
+        # Bonificacion por la oleada que se acaba de completar
+        nivel_completado = self.nivel
+        self.ultimo_bono = self.puntuacion.sumar_oleada(
+            nivel_completado
+        )
+
         # Aumentar el nivel
         self.nivel += 1
 
@@ -407,6 +414,19 @@ class Juego:
             posicion_x,
             mensaje,
             COLOR_JUGADOR
+        )
+
+        mensaje_bono = f"BONO POR OLEADA: +{self.ultimo_bono}"
+
+        posicion_bono_x = (
+            self.pantalla.ancho - len(mensaje_bono)
+        ) // 2
+
+        self.pantalla.dibujar_texto(
+            posicion_y + 2,
+            posicion_bono_x,
+            mensaje_bono,
+            COLOR_ESCUDO
         )
 
         self.pantalla.actualizar()

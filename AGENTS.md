@@ -10,7 +10,7 @@
 
 - `invasores.py` → `curses.wrapper(ejecutar)` → `Juego(ventana).ejecutar()` en `sistema/juego.py`. No hay menú principal: arranca directamente la partida.
 - Los imports son absolutos (`sistema.*`, `entidades.*`, `recursos.*`) y asumen la raíz del repo o el directorio del script en `sys.path`.
-- `Juego` concentra estado, input, temporizadores, colisiones, niveles y render; `Pantalla` posee toda la salida curses; `Controlador` traduce teclas; `Colisiones` es estática; `FabricaEnemigos` crea las oleadas; `Puntuacion` encapsula el marcador. `Colisiones` devuelve un `int` de puntos; `Juego` lo suma a `Puntuacion`.
+- `Juego` concentra estado, input, temporizadores, colisiones, niveles y render; `Pantalla` posee toda la salida curses; `Controlador` traduce teclas; `Colisiones` es estática; `FabricaEnemigos` crea las oleadas; `Puntuacion` encapsula el marcador. `Colisiones` devuelve un `int` de puntos; `Juego` lo suma a `Puntuacion`. Las dos `lambda` exigidas por el enunciado ya están en `Juego.procesar_teclas()` como tabla de movimientos. El bono por oleada se calcula en `Puntuacion.sumar_oleada()` con `BONO_OLEADA` (100 × nivel completado).
 
 ## Gotchas del repo
 

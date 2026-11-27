@@ -157,4 +157,18 @@ print("Puntos tras reiniciar:", puntuacion.puntos)
 
 assert puntuacion.puntos == 0
 
+bono = puntuacion.sumar_oleada(1)
+
+print("Bono por oleada 1:", bono)
+
+assert bono == 100
+assert puntuacion.puntos == 100
+
+bono = puntuacion.sumar_oleada(2)
+
+print("Bono por oleada 2:", bono)
+
+assert bono == 200
+assert puntuacion.puntos == 300
+
 print("\nTODAS LAS PRUEBAS FINALIZARON.")

@@ -100,6 +100,7 @@ class Puntuacion {
   -int __puntos
   +int puntos
   +void sumar(int cantidad)
+  +int sumar_oleada(int nivel)
   +void reiniciar()
 }
 
@@ -136,6 +137,7 @@ class Juego {
   -Jugador jugador
   -Puntuacion puntuacion
   -int nivel
+  -int ultimo_bono
   -bool cambiando_nivel
   ' --- Temporizadores ---
   -float tiempo_inicio_nivel
