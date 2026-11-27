@@ -1,0 +1,14 @@
+Dependencias externas:
+
+- windows-curses
+
+Modulos de Python utilizados:
+
+- abc
+- curses
+- time
+- random
+- os
+
+No se utilizan librerias especializadas
+para el desarrollo de videojuegos.

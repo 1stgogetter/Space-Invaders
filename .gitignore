@@ -1,0 +1,40 @@
+# IA
+AGENTS.md
+
+# Python 
+__pycache__
+
+# Entornos virtuales
+.venv/
+venv/
+ML/
+CP/
+
+# Datos
+**/*.gsheet
+
+# Drive
+**/*.ini
+
+# git 
+.gitignore
+
+# VS Code 
+.vscode/
+
+# LaTeX
+**/*.aux
+**/*.fdb_latexmk
+**/*.fls
+**/*.log
+**/*.out
+**/*.synctex.gz
+**/*.xml
+**/*.bbl
+**/*.bcf
+**/*.bbl-SAVE-ERROR
+**/*.bcf-SAVE-ERROR
+**/*.blg
+
+**/*.pdf
+**/*.md
