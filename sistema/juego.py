@@ -5,6 +5,7 @@ from sistema.pantalla import Pantalla
 from sistema.controlador import Controlador
 from sistema.colisiones import Colisiones
 from sistema.puntuacion import Puntuacion
+from entidades.bomba import Bomba
 
 from entidades.jugador import Jugador
 
@@ -73,6 +74,7 @@ class Juego:
         self.puntuacion.reiniciar()
         self.nivel = 1
         self.ultimo_bono = 0
+        self.bombas_disponibles = 2
 
         # Control del cambio de nivel
         ahora = time.monotonic()
@@ -110,6 +112,7 @@ class Juego:
 
         self.misiles = []
         self.bombas_enemigas = []
+        self.bombas_jugador = []
 
         self.ejecutando = True
 
@@ -324,8 +327,17 @@ class Juego:
                 self.tiempo_ultimo_misil = ahora
 
         elif accion == "BOMBA":
-            # TODO(PDF): implementar la bomba del jugador
-            pass
+            ahora = time.monotonic()
+
+            if self.bombas_disponibles > 0:
+                if ahora - self.tiempo_ultima_bomba >= self.intervalo_bomba:
+
+                    self.bombas_jugador.append(
+                        self.jugador.lanzar_bomba()
+                    )
+
+                    self.bombas_disponibles -= 1
+                    self.tiempo_ultima_bomba = ahora
 
         elif accion == "SALIR":
 
@@ -350,6 +362,17 @@ class Juego:
 
         self.bombas_enemigas = [
             bomba for bomba in self.bombas_enemigas
+            if bomba.esta_en_pantalla(self.alto)
+            and 0 <= bomba.x < self.ancho
+        ]
+
+        # Mover bombas del jugador
+        for bomba in self.bombas_jugador:
+            bomba.mover()
+
+        # Eliminar bombas fuera de pantalla
+        self.bombas_jugador = [
+            bomba for bomba in self.bombas_jugador
             if bomba.esta_en_pantalla(self.alto)
             and 0 <= bomba.x < self.ancho
         ]
@@ -415,6 +438,16 @@ class Juego:
 
         # Dibujar bombas
         for bomba in self.bombas_enemigas:
+
+            self.pantalla.dibujar_sprite(
+                bomba.x,
+                bomba.y,
+                [bomba.dibujar()],
+                COLOR_BOMBA
+            )
+
+        # Dibujar bombas del jugador
+        for bomba in self.bombas_jugador:
 
             self.pantalla.dibujar_sprite(
                 bomba.x,
@@ -575,12 +608,16 @@ class Juego:
         # Eliminar proyectiles de la oleada anterior
         self.misiles.clear()
         self.bombas_enemigas.clear()
+        self.bombas_jugador.clear()
 
         # Reiniciar tiempos de movimiento y disparo
         ahora = time.monotonic()
 
         self.tiempo_movimiento_enemigos = ahora
         self.tiempo_disparo_enemigo = ahora
+
+        # Reiniciar bombas disponibles
+        self.bombas_disponibles = 2
 
     def dibujar_mensaje_nivel(self):
 
@@ -697,9 +734,25 @@ class Juego:
         # Actualizar puntuacion
         self.puntuacion.sumar(puntos_obtenidos)
 
+        # Detectar impactos de las bombas del jugador
+        (
+            self.bombas_jugador,
+            self.enemigos,
+            puntos_bomba
+        ) = Colisiones.detectar_bombas_jugador(
+            self.bombas_jugador,
+            self.enemigos,
+            self.escudos
+        )
+
+        # Sumar puntos obtenidos
+        self.puntuacion.sumar(puntos_bomba)
+
         # Detectar impactos de bombas enemigas
         self.bombas_enemigas = Colisiones.detectar_bombas(
             self.bombas_enemigas,
             self.jugador,
             self.escudos
         )
+
+        

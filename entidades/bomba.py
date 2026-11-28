@@ -4,8 +4,11 @@ from entidades.proyectil import Proyectil
 
 class Bomba(Proyectil):
 
-    def __init__(self, x, y):
-        super().__init__(x, y, 1)
+    RADIO_EXPLOSION = 5
+    DANIO_EXPLOSION = 2
+
+    def __init__(self, x, y, velocidad=1 ):
+        super().__init__(x, y, velocidad)
 
     def mover(self):
         self._y += self._velocidad

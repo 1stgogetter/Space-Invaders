@@ -51,7 +51,8 @@ class Jugador(Nave):
         # La bomba aparece debajo de la nave
         return Bomba(
             self.x + 2,
-            self.y + 2
+            self.y + 2,
+            -1
         )
 
     def dibujar(self):
