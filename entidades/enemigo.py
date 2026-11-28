@@ -3,6 +3,8 @@ from abc import abstractmethod
 from entidades.nave import Nave
 from entidades.bomba import Bomba
 
+from recursos.configuracion import MARGEN_DESCENSO_ENEMIGOS
+
 
 class Enemigo(Nave):
 
@@ -28,7 +30,10 @@ class Enemigo(Nave):
 
         nueva_y = max(
             0,
-            min(self.y + dy, alto - 1)
+            min(
+                self.y + dy,
+                alto - MARGEN_DESCENSO_ENEMIGOS
+            )
         )
 
         self._establecer_posicion(

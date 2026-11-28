@@ -11,23 +11,35 @@ from entidades.jugador import Jugador
 from recursos.configuracion import (
     COLOR_JUGADOR,
     COLOR_MISIL,
-    COLOR_BOMBA
+    COLOR_BOMBA,
+    COLOR_TEXTO,
+    COLOR_ENEMIGO_BAJO,
+    COLOR_ENEMIGO_MEDIO,
+    COLOR_ENEMIGO_JEFE,
+    COLOR_ESCUDO,
+    VELOCIDAD_ENEMIGOS,
+    INTERVALO_DISPARO_ENEMIGO,
+    INTERVALO_MISIL_JUGADOR,
+    INTERVALO_FRAMES,
+    INTERVALO_ENEMIGOS_MINIMO,
+    REDUCCION_INTERVALO_ENEMIGOS,
+    INTERVALO_DISPARO_ENEMIGO_MINIMO,
+    REDUCCION_INTERVALO_DISPARO
 )
 
 import random
 
 from entidades.fabrica_enemigos import FabricaEnemigos
 
-from recursos.configuracion import (
-    COLOR_ENEMIGO_BAJO,
-    COLOR_ENEMIGO_MEDIO,
-    COLOR_ENEMIGO_JEFE,
-    COLOR_ESCUDO
-)
-
 from entidades.enemigo_bajo import EnemigoBajo
 from entidades.enemigo_medio import EnemigoMedio
 from entidades.escudo import Escudo
+
+
+MENU = "MENU"
+JUGANDO = "JUGANDO"
+DERROTA = "DERROTA"
+
 
 class Juego:
 
@@ -38,6 +50,18 @@ class Juego:
         self.pantalla = Pantalla(ventana)
         self.controlador = Controlador(ventana)
 
+        self.duracion_mensaje_nivel = 2.0
+
+        self.puntuacion = Puntuacion()
+
+        self.estado = MENU
+        self.opcion_menu = 0
+        self.puntos_finales = 0
+
+        self.reiniciar_partida()
+
+    def reiniciar_partida(self):
+
         self.ancho = self.pantalla.area_ancho
         self.alto = self.pantalla.area_alto
 
@@ -46,55 +70,41 @@ class Juego:
             self.alto - 4
         )
 
-        self.puntuacion = Puntuacion()
+        self.puntuacion.reiniciar()
         self.nivel = 1
         self.ultimo_bono = 0
 
         # Control del cambio de nivel
+        ahora = time.monotonic()
         self.cambiando_nivel = False
-        self.tiempo_inicio_nivel = 0
-        self.duracion_mensaje_nivel = 2.0
+        self.tiempo_inicio_nivel = ahora
 
         self.enemigos = FabricaEnemigos.crear_formacion(
             self.ancho,
-            self.nivel
+            self.nivel,
+            self.alto
         )
 
-        # Crear los tres escudos
-        self.escudos = []
+        # Crear los tres escudos y colocarlos en el area
+        self.escudos = [
+            Escudo(0, 0) for _ in range(3)
+        ]
 
-        ancho_escudo = 8
-
-        separacion = self.ancho // 4
-
-        posicion_y_escudos = self.alto - 12
-
-        for i in range(3):
-
-            posicion_x = (
-                separacion * (i + 1)
-                - ancho_escudo // 2
-            )
-
-            self.escudos.append(
-                Escudo(
-                    posicion_x,
-                    posicion_y_escudos
-                )
-            )
+        self._reposicionar_escudos()
 
         self.direccion_enemigos = 1
 
-        self.tiempo_movimiento_enemigos = 0
-        self.intervalo_enemigos = 0.8
+        self.tiempo_movimiento_enemigos = ahora
+        self.intervalo_enemigos = VELOCIDAD_ENEMIGOS
 
-        self.tiempo_disparo_enemigo = 0
-        self.intervalo_disparo_enemigo = 1.5
+        self.tiempo_disparo_enemigo = ahora
+        self.intervalo_disparo_enemigo = INTERVALO_DISPARO_ENEMIGO
 
-        self.tiempo_ultimo_misil = 0
-        self.intervalo_misil = 0.35
+        self.tiempo_ultimo_misil = ahora
+        self.intervalo_misil = INTERVALO_MISIL_JUGADOR
 
-        self.tiempo_ultima_bomba = 0
+        # TODO(PDF): la bomba de la tecla B aún no está implementada
+        self.tiempo_ultima_bomba = ahora
         self.intervalo_bomba = 3.0
 
 
@@ -102,6 +112,187 @@ class Juego:
         self.bombas_enemigas = []
 
         self.ejecutando = True
+
+    def _mostrar_mensaje_tamano(self):
+
+        self.pantalla.limpiar()
+
+        self.pantalla.dibujar_texto(
+            2,
+            2,
+            "Terminal demasiado pequeña."
+        )
+
+        self.pantalla.dibujar_texto(
+            3,
+            2,
+            "Se necesitan al menos 70x25."
+        )
+
+        self.pantalla.actualizar()
+
+    def _procesar_tamano_invalido(self):
+
+        self._mostrar_mensaje_tamano()
+
+        tecla = self.controlador.leer_tecla_cruda()
+
+        if tecla in (ord("q"), ord("Q")):
+            self.ejecutando = False
+
+        time.sleep(INTERVALO_FRAMES)
+
+    def _dibujar_opcion(self, fila, texto, seleccionada):
+
+        prefijo = "> " if seleccionada else "  "
+
+        color = COLOR_JUGADOR if seleccionada else COLOR_TEXTO
+
+        self.pantalla.dibujar_texto_centrado(
+            fila,
+            prefijo + texto,
+            color
+        )
+
+    def dibujar_menu(self):
+
+        self.pantalla.limpiar()
+
+        self.pantalla.dibujar_texto_centrado(
+            4,
+            "SPACE INVADERS",
+            COLOR_JUGADOR
+        )
+
+        self.pantalla.dibujar_texto_centrado(
+            7,
+            "MENU PRINCIPAL"
+        )
+
+        self._dibujar_opcion(
+            10,
+            "Iniciar partida",
+            self.opcion_menu == 0
+        )
+
+        self._dibujar_opcion(
+            11,
+            "Salir",
+            self.opcion_menu == 1
+        )
+
+        self.pantalla.dibujar_texto_centrado(
+            14,
+            "W/S o FLECHAS: SELECCIONAR   ENTER: CONFIRMAR   Q: SALIR"
+        )
+
+        self.pantalla.actualizar()
+
+    def procesar_menu(self):
+
+        accion = self.controlador.leer_tecla()
+
+        if accion == "ARRIBA":
+
+            self.opcion_menu = 0
+
+        elif accion == "ABAJO":
+
+            self.opcion_menu = 1
+
+        elif accion == "CONFIRMAR" or accion == "DISPARAR":
+
+            if self.opcion_menu == 0:
+                self.reiniciar_partida()
+                self.controlador.vaciar_teclas()
+                self.estado = JUGANDO
+
+            else:
+                self.ejecutando = False
+
+        elif accion == "SALIR":
+            self.ejecutando = False
+
+    def dibujar_derrota(self):
+
+        self.pantalla.limpiar()
+
+        self.pantalla.dibujar_texto_centrado(
+            6,
+            "DERROTA",
+            COLOR_ENEMIGO_JEFE
+        )
+
+        self.pantalla.dibujar_texto_centrado(
+            9,
+            f"PUNTAJE TOTAL: {self.puntos_finales:06d}",
+            COLOR_JUGADOR
+        )
+
+        self.pantalla.dibujar_texto_centrado(
+            12,
+            "Presiona cualquier tecla para volver al menu"
+        )
+
+        self.pantalla.actualizar()
+
+    def procesar_derrota(self):
+
+        if self.controlador.leer_tecla_cruda() != -1:
+
+            self.opcion_menu = 0
+            self.controlador.vaciar_teclas()
+            self.estado = MENU
+
+    def adaptar_redimension(self, ancho_anterior):
+
+        # Recentrar la formacion conservando la fila de cada enemigo
+        desplazamiento_x = (
+            self.ancho - ancho_anterior
+        ) // 2
+
+        for enemigo in self.enemigos:
+            enemigo.mover(
+                desplazamiento_x,
+                0,
+                self.ancho,
+                self.alto
+            )
+
+        self._reposicionar_escudos()
+        self._reanclar_jugador()
+
+    def _reposicionar_escudos(self):
+
+        separacion = self.ancho // 4
+
+        for i, escudo in enumerate(self.escudos):
+
+            ancho_escudo = max(
+                len(linea) for linea in escudo.estructura
+            )
+
+            posicion_x = (
+                separacion * (i + 1) - ancho_escudo // 2
+            )
+
+            escudo.x = max(
+                0,
+                min(posicion_x, self.ancho - ancho_escudo)
+            )
+
+            escudo.y = max(0, self.alto - 12)
+
+    def _reanclar_jugador(self):
+
+        posicion_inferior = max(0, self.alto - 4)
+
+        self.jugador.mover(
+            0,
+            posicion_inferior - self.jugador.y,
+            self.ancho,
+            self.alto
+        )
 
     def procesar_teclas(self):
 
@@ -133,6 +324,7 @@ class Juego:
                 self.tiempo_ultimo_misil = ahora
 
         elif accion == "BOMBA":
+            # TODO(PDF): implementar la bomba del jugador
             pass
 
         elif accion == "SALIR":
@@ -149,6 +341,7 @@ class Juego:
         self.misiles = [
             misil for misil in self.misiles
             if misil.esta_en_pantalla(self.alto)
+            and 0 <= misil.x < self.ancho
         ]
 
         # Mover bombas hacia abajo
@@ -158,6 +351,7 @@ class Juego:
         self.bombas_enemigas = [
             bomba for bomba in self.bombas_enemigas
             if bomba.esta_en_pantalla(self.alto)
+            and 0 <= bomba.x < self.ancho
         ]
 
     def dibujar(self):
@@ -233,110 +427,106 @@ class Juego:
 
     def ejecutar(self):
 
-        if not self.pantalla.pantalla_valida():
+        # Esperar a que la terminal tenga un tamano valido
+        while not self.pantalla.pantalla_valida():
 
-            self.pantalla.limpiar()
+            self.pantalla.actualizar_dimensiones()
+            self._procesar_tamano_invalido()
 
-            self.pantalla.dibujar_texto(
-                2,
-                2,
-                "Terminal demasiado pequena."
-            )
-
-            self.pantalla.dibujar_texto(
-                4,
-                2,
-                "Se necesitan al menos 70x25."
-            )
-
-            self.pantalla.actualizar()
-            self.ventana.getch()
-
-            return
+            if not self.ejecutando:
+                return
 
         while self.ejecutando:
 
             inicio = time.monotonic()
 
-
             # Actualizar dimensiones de la terminal
             self.pantalla.actualizar_dimensiones()
 
+            # Pausar la partida si la terminal dejo de ser valida
+            if not self.pantalla.pantalla_valida():
+
+                self._procesar_tamano_invalido()
+                continue
+
             # Actualizar dimensiones del area de juego
+            ancho_anterior = self.ancho
+            alto_anterior = self.alto
+
             self.ancho = self.pantalla.area_ancho
             self.alto = self.pantalla.area_alto
 
-            # Calcular la posicion ideal del jugador
-            posicion_inferior = self.alto - 4
+            if self.estado == MENU:
 
-            # Ajustar la posicion del jugador
-            self.jugador.mover(
-                0,
-                posicion_inferior - self.jugador.y,
-                self.ancho,
-                self.alto
-            )
+                self.procesar_menu()
 
-            # Adaptar la posicion de los escudos
-            separacion = self.ancho // 4
+                if self.estado == MENU:
+                    self.dibujar_menu()
 
-            for i, escudo in enumerate(self.escudos):
+            elif self.estado == DERROTA:
 
-                escudo.x = (
-                    separacion * (i + 1) - 4
-                )
+                self.procesar_derrota()
 
-                escudo.y = self.alto - 12
-
-
-            
-            if self.cambiando_nivel:
-
-                ahora = time.monotonic()
-
-                # Comprobar si termino el mensaje
-                if ahora - self.tiempo_inicio_nivel >= self.duracion_mensaje_nivel:
-
-                    self.preparar_nuevo_nivel()
-
-                    self.cambiando_nivel = False
-
-                else:
-
-                    self.dibujar_mensaje_nivel()
+                if self.estado == DERROTA:
+                    self.dibujar_derrota()
 
             else:
 
-                self.procesar_teclas()
+                if (
+                    self.ancho != ancho_anterior
+                    or self.alto != alto_anterior
+                ):
+                    self.adaptar_redimension(ancho_anterior)
 
-                self.actualizar_enemigos()
+                if self.cambiando_nivel:
 
-                self.disparar_enemigos()
+                    ahora = time.monotonic()
 
-                self.actualizar_proyectiles()
+                    # Comprobar si termino el mensaje
+                    if ahora - self.tiempo_inicio_nivel >= self.duracion_mensaje_nivel:
 
-                self.detectar_colisiones()
+                        self.preparar_nuevo_nivel()
 
-                # Comprobar si todos los enemigos fueron derrotados
-                if not self.enemigos:
+                        self.cambiando_nivel = False
 
-                    self.iniciar_siguiente_nivel()
+                    else:
 
-                    self.dibujar_mensaje_nivel()
+                        self.dibujar_mensaje_nivel()
 
                 else:
 
-                    self.dibujar()
+                    self.procesar_teclas()
 
+                    self.actualizar_enemigos()
 
-            if self.jugador.vidas <= 0:
-                self.ejecutando = False
+                    self.disparar_enemigos()
+
+                    self.actualizar_proyectiles()
+
+                    self.detectar_colisiones()
+
+                    # Comprobar si todos los enemigos fueron derrotados
+                    if not self.enemigos:
+
+                        self.iniciar_siguiente_nivel()
+
+                        self.dibujar_mensaje_nivel()
+
+                    else:
+
+                        self.dibujar()
+
+                if self.jugador.vidas <= 0:
+
+                    self.puntos_finales = self.puntuacion.puntos
+                    self.estado = DERROTA
+                    self.controlador.vaciar_teclas()
 
             transcurrido = time.monotonic() - inicio
 
             espera = max(
                 0,
-                0.05 - transcurrido
+                INTERVALO_FRAMES - transcurrido
             )
 
             time.sleep(espera)
@@ -359,13 +549,15 @@ class Juego:
 
         # Aumentar progresivamente la dificultad
         self.intervalo_enemigos = max(
-            0.25,
-            0.8 - (self.nivel - 1) * 0.08
+            INTERVALO_ENEMIGOS_MINIMO,
+            VELOCIDAD_ENEMIGOS
+            - (self.nivel - 1) * REDUCCION_INTERVALO_ENEMIGOS
         )
 
         self.intervalo_disparo_enemigo = max(
-            0.45,
-            1.5 - (self.nivel - 1) * 0.12
+            INTERVALO_DISPARO_ENEMIGO_MINIMO,
+            INTERVALO_DISPARO_ENEMIGO
+            - (self.nivel - 1) * REDUCCION_INTERVALO_DISPARO
         )
 
     def preparar_nuevo_nivel(self):
@@ -373,7 +565,8 @@ class Juego:
         # Crear una nueva formacion de enemigos
         self.enemigos = FabricaEnemigos.crear_formacion(
             self.ancho,
-            self.nivel
+            self.nivel,
+            self.alto
         )
 
         # Reiniciar direccion del movimiento
@@ -399,33 +592,19 @@ class Juego:
             self.jugador.vidas
         )
 
-        mensaje = f"¡NIVEL {self.nivel}!"
-
-        posicion_x = (
-            self.pantalla.ancho - len(mensaje)
-        ) // 2
-
         posicion_y = (
             self.pantalla.area_y + self.alto // 2
         )
 
-        self.pantalla.dibujar_texto(
+        self.pantalla.dibujar_texto_centrado(
             posicion_y,
-            posicion_x,
-            mensaje,
+            f"¡NIVEL {self.nivel}!",
             COLOR_JUGADOR
         )
 
-        mensaje_bono = f"BONO POR OLEADA: +{self.ultimo_bono}"
-
-        posicion_bono_x = (
-            self.pantalla.ancho - len(mensaje_bono)
-        ) // 2
-
-        self.pantalla.dibujar_texto(
+        self.pantalla.dibujar_texto_centrado(
             posicion_y + 2,
-            posicion_bono_x,
-            mensaje_bono,
+            f"BONO POR OLEADA: +{self.ultimo_bono}",
             COLOR_ESCUDO
         )
 

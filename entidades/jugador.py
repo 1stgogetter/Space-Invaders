@@ -3,16 +3,15 @@ from entidades.nave import Nave
 from entidades.misil import Misil
 from entidades.bomba import Bomba
 
+from recursos.configuracion import VIDAS_INICIALES
+
 
 class Jugador(Nave):
 
     ANCHO = 5
 
     def __init__(self, x, y):
-        super().__init__(x, y, 3)
-
-        self.__tiempo_disparo = 0
-        self.__tiempo_bomba = 0
+        super().__init__(x, y, VIDAS_INICIALES)
 
     
     def mover(self, dx, dy, ancho, alto):

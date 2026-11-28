@@ -25,8 +25,8 @@ class Pantalla:
         self.area_x = 2
         self.area_y = 4
 
-        self.area_ancho = self.ancho - 4
-        self.area_alto = self.alto - 7
+        self.area_ancho = max(0, self.ancho - 4)
+        self.area_alto = max(0, self.alto - 7)
 
         self.configurar_colores()
 
@@ -46,8 +46,8 @@ class Pantalla:
             self.alto = nuevo_alto
             self.ancho = nuevo_ancho
 
-            self.area_ancho = self.ancho - 4
-            self.area_alto = self.alto - 7
+            self.area_ancho = max(0, self.ancho - 4)
+            self.area_alto = max(0, self.alto - 7)
 
 
     def configurar_colores(self):
@@ -129,7 +129,26 @@ class Pantalla:
                     curses.color_pair(color)
                 )
 
+    def dibujar_texto_centrado(self, fila, texto, color=COLOR_TEXTO):
+
+        texto = str(texto)
+
+        posicion_x = max(
+            0,
+            (self.ancho - len(texto)) // 2
+        )
+
+        self.dibujar_texto(
+            fila,
+            posicion_x,
+            texto,
+            color
+        )
+
     def dibujar_marco(self, puntos, nivel, vidas):
+
+        if not self.pantalla_valida():
+            return
 
         # Borde superior
         self.ventana.addstr(
@@ -208,16 +227,6 @@ class Pantalla:
             0,
             "+" + "-" * (self.ancho - 2)
         )
-
-    def limpiar_area(self):
-
-        for y in range(self.area_alto):
-
-            self.ventana.addstr(
-                self.area_y + y,
-                self.area_x,
-                " " * self.area_ancho
-            )
 
     def dibujar_sprite(
         self,

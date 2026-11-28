@@ -3,16 +3,23 @@ from entidades.enemigo_bajo import EnemigoBajo
 from entidades.enemigo_medio import EnemigoMedio
 from entidades.enemigo_jefe import EnemigoJefe
 
+from recursos.configuracion import (
+    COLUMNAS_ENEMIGOS,
+    SEPARACION_ENEMIGOS_X,
+    SEPARACION_FILAS_ENEMIGOS,
+    MARGEN_DESCENSO_ENEMIGOS
+)
+
 
 class FabricaEnemigos:
 
     @staticmethod
-    def crear_formacion(ancho, nivel):
+    def crear_formacion(ancho, nivel, alto):
 
         enemigos = []
 
-        columnas = 6
-        separacion_x = 9
+        columnas = COLUMNAS_ENEMIGOS
+        separacion_x = SEPARACION_ENEMIGOS_X
 
         inicio_x = max(
             1,
@@ -36,7 +43,10 @@ class FabricaEnemigos:
             x = inicio_x + columna * separacion_x
 
             enemigos.append(
-                EnemigoMedio(x, inicio_y + 5)
+                EnemigoMedio(
+                    x,
+                    inicio_y + SEPARACION_FILAS_ENEMIGOS
+                )
             )
 
         # Tercera fila: enemigos medios
@@ -45,16 +55,24 @@ class FabricaEnemigos:
             x = inicio_x + columna * separacion_x
 
             enemigos.append(
-                EnemigoMedio(x, inicio_y + 10)
+                EnemigoMedio(
+                    x,
+                    inicio_y + 2 * SEPARACION_FILAS_ENEMIGOS
+                )
             )
 
         # Jefe que aparece a partir del nivel 2
         if nivel >= 2:
 
+            y_jefe = min(
+                inicio_y + 3 * SEPARACION_FILAS_ENEMIGOS,
+                alto - MARGEN_DESCENSO_ENEMIGOS
+            )
+
             enemigos.append(
                 EnemigoJefe(
                     ancho // 2 - 4,
-                    inicio_y + 15
+                    y_jefe
                 )
             )
 

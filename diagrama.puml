@@ -24,8 +24,6 @@ abstract class Nave {
 
 class Jugador {
   +{static} int ANCHO = 5
-  -int __tiempo_disparo
-  -int __tiempo_bomba
   +void mover(int dx, int dy, int ancho, int alto)
   +Misil disparar()
   +Bomba lanzar_bomba()
@@ -88,7 +86,7 @@ class Escudo {
 }
 
 class FabricaEnemigos {
-  +{static} List~Enemigo~ crear_formacion(int ancho, int nivel)
+  +{static} List~Enemigo~ crear_formacion(int ancho, int nivel, int alto)
 }
 
 class Colisiones {
@@ -106,6 +104,8 @@ class Puntuacion {
 
 class Controlador {
   -ventana ventana
+  +int leer_tecla_cruda()
+  +void vaciar_teclas()
   +str leer_tecla()
 }
 
@@ -122,8 +122,8 @@ class Pantalla {
   +bool pantalla_valida()
   +void limpiar()
   +void dibujar_texto(int y, int x, str texto, int color = 7)
+  +void dibujar_texto_centrado(int fila, str texto, int color = 7)
   +void dibujar_marco(int puntos, int nivel, int vidas)
-  +void limpiar_area()
   +void dibujar_sprite(int x, int y, List~str~ sprite, int color = 7)
   +void actualizar()
 }
@@ -157,6 +157,20 @@ class Juego {
   -List~Misil~ misiles
   -List~Bomba~ bombas_enemigas
   -bool ejecutando
+  -str estado
+  -int opcion_menu
+  -int puntos_finales
+  +void reiniciar_partida()
+  +void _mostrar_mensaje_tamano()
+  +void _procesar_tamano_invalido()
+  +void _dibujar_opcion(int fila, str texto, bool seleccionada)
+  +void dibujar_menu()
+  +void procesar_menu()
+  +void dibujar_derrota()
+  +void procesar_derrota()
+  +void adaptar_redimension(int ancho_anterior)
+  +void _reposicionar_escudos()
+  +void _reanclar_jugador()
   +void procesar_teclas()
   +void actualizar_proyectiles()
   +void dibujar()

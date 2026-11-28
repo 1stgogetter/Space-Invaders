@@ -1,14 +1,15 @@
 Dependencias externas:
 
-- windows-curses
+- windows-curses (única dependencia externa; proporciona curses en Windows)
 
-Modulos de Python utilizados:
+Modulos de la biblioteca estandar de Python utilizados:
 
 - abc
+- ctypes
 - curses
-- time
-- random
 - os
+- random
+- time
 
 No se utilizan librerias especializadas
 para el desarrollo de videojuegos.

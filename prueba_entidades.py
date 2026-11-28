@@ -2,10 +2,20 @@ from entidades.jugador import Jugador
 from entidades.enemigo_bajo import EnemigoBajo
 from entidades.enemigo_medio import EnemigoMedio
 from entidades.enemigo_jefe import EnemigoJefe
+from entidades.fabrica_enemigos import FabricaEnemigos
 from entidades.misil import Misil
 from entidades.bomba import Bomba
 from entidades.escudo import Escudo
+from sistema.colisiones import Colisiones
 from sistema.puntuacion import Puntuacion
+
+from recursos.configuracion import (
+    ANCHO_MINIMO,
+    ALTO_MINIMO,
+    VIDAS_INICIALES,
+    VELOCIDAD_ENEMIGOS,
+    MARGEN_DESCENSO_ENEMIGOS
+)
 
 
 def imprimir_sprite(sprite):
@@ -170,5 +180,125 @@ print("Bono por oleada 2:", bono)
 
 assert bono == 200
 assert puntuacion.puntos == 300
+
+# Verificar geometria, alcance y reinicio sin curses
+print("\nGEOMETRIA Y REINICIO:")
+
+ancho = ANCHO_MINIMO - 4
+alto = ALTO_MINIMO - 7
+fila_impacto = (alto - 4) - 2
+
+formacion = FabricaEnemigos.crear_formacion(ancho, 2, alto)
+x_jefe = formacion[-1].x
+
+assert len(formacion) == 19
+assert formacion[-1].y == fila_impacto
+assert formacion[-1].y + len(formacion[-1].dibujar()) - 1 <= alto - 1
+
+for _ in range(30):
+
+    for enemigo in formacion:
+
+        assert any(
+            enemigo.y + fila <= fila_impacto
+            and any(caracter != " " for caracter in linea)
+            for fila, linea in enumerate(enemigo.dibujar())
+        )
+
+        enemigo.mover(0, 1, ancho, alto)
+
+assert max(e.y for e in formacion) == alto - MARGEN_DESCENSO_ENEMIGOS
+
+print("Horda alcanzable hasta y:", max(e.y for e in formacion))
+
+jefe = formacion[-1]
+jugador_prueba = Jugador(x_jefe, alto - 4)
+puntos_jefe = 0
+
+for _ in range(3):
+
+    misil_jefe = jugador_prueba.disparar()
+    misil_jefe.mover()
+
+    _, vivos, puntos = Colisiones.detectar_misiles(
+        [misil_jefe], [jefe], []
+    )
+
+    puntos_jefe += puntos
+
+assert not jefe.esta_viva()
+assert puntos_jefe == 50
+
+jefe_fuera = EnemigoJefe(x_jefe, fila_impacto + 1)
+misil_fuera = jugador_prueba.disparar()
+misil_fuera.mover()
+
+_, vivos, puntos = Colisiones.detectar_misiles(
+    [misil_fuera], [jefe_fuera], []
+)
+
+assert vivos
+assert puntos == 0
+
+print("Jefe alcanzable con 3 misiles; fuera de rango, intacto")
+
+import sistema.juego as modulo_juego
+
+
+class PantallaFalsa:
+
+    def __init__(self, ventana):
+        self.area_ancho = ancho
+        self.area_alto = alto
+
+
+class ControladorFalso:
+
+    def __init__(self, ventana):
+        pass
+
+    def leer_tecla_cruda(self):
+        return -1
+
+    def vaciar_teclas(self):
+        pass
+
+
+modulo_juego.Pantalla = PantallaFalsa
+modulo_juego.Controlador = ControladorFalso
+
+partida = modulo_juego.Juego(None)
+
+assert partida.estado == modulo_juego.MENU
+assert partida.nivel == 1
+assert partida.jugador.vidas == VIDAS_INICIALES
+assert partida.puntuacion.puntos == 0
+assert partida.tiempo_inicio_nivel > 0
+assert partida.tiempo_movimiento_enemigos > 0
+assert partida.tiempo_disparo_enemigo > 0
+assert partida.intervalo_enemigos == VELOCIDAD_ENEMIGOS
+
+partida.nivel = 4
+partida.puntuacion.sumar(999)
+partida.intervalo_enemigos = 0.1
+partida.reiniciar_partida()
+
+assert partida.nivel == 1
+assert partida.puntuacion.puntos == 0
+assert partida.intervalo_enemigos == VELOCIDAD_ENEMIGOS
+assert partida.tiempo_movimiento_enemigos > 0
+
+y_enemigos = [enemigo.y for enemigo in partida.enemigos]
+
+partida.pantalla.area_ancho = ancho + 10
+partida.pantalla.area_alto = alto + 12
+partida.ancho = partida.pantalla.area_ancho
+partida.alto = partida.pantalla.area_alto
+partida.adaptar_redimension(ancho)
+
+assert [enemigo.y for enemigo in partida.enemigos] == y_enemigos
+assert partida.jugador.y == partida.alto - 4
+
+print("Reinicio y redimension sin curses: OK")
 
 print("\nTODAS LAS PRUEBAS FINALIZARON.")
