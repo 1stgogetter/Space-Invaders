@@ -75,8 +75,8 @@ SpaceInvaders/
 │
 └── sistema/                      # Motor / orquestación
     ├── __init__.py
-    ├── juego.py                  # Juego: estados, bucle y reglas (693 líneas)
-    ├── pantalla.py               # Pantalla: marco, texto centrado y sprites (281 líneas)
+    ├── juego.py                  # Juego: estados, bucle y reglas (789 líneas)
+    ├── pantalla.py               # Pantalla: marco, texto centrado y sprites (268 líneas)
     ├── controlador.py            # Controlador: traducción de teclas (64 líneas)
     ├── colisiones.py             # Colisiones: lógica estática de impactos
     └── puntuacion.py             # Puntuacion: marcador del jugador
@@ -115,7 +115,7 @@ python -m venv .venv
 
 En Linux/macOS basta `python invasores.py`, porque `curses` forma parte de la biblioteca estándar.
 
-Si la terminal es más pequeña de 70×25, el juego muestra el aviso *"Terminal demasiado pequena. Se necesitan al menos 70x25."* y espera a que se redimensione (o a `Q`) antes de mostrar el menú (`sistema/juego.py:430-437`).
+Si la terminal es más pequeña de 70×25, el juego muestra el aviso *"Terminal demasiado pequena. Se necesitan al menos 70x25."* y espera a que se redimensione (o a `Q`) antes de mostrar el menú (`sistema/juego.py:140-168`).
 
 ---
 
@@ -257,7 +257,7 @@ FabricaEnemigos  (Factory estático)
 
 ### 7.2 `Nave` — `entidades/nave.py`
 
-Clase base abstracta (47 líneas) que define el contrato común:
+Clase base abstracta (29 líneas) que define el contrato común:
 
 - **Atributos privados** con *name mangling*: `self.__x`, `self.__y`, `self.__vidas`.
 - **Solo getters** públicos mediante `@property`: `x`, `y`, `vidas`. No hay setters públicos.
@@ -410,9 +410,9 @@ Hay una versión alternativa comentada (líneas 178-182) que las alineaba a la i
 
 **Controles mostrados** (líneas 214-223): `"A/D: MOVER   ESPACIO: DISPARAR   B: BOMBA"`. La tecla `Q` para salir **no se menciona** en pantalla, aunque el controlador la reconoce.
 
-### 8.3 `Colisiones` — `sistema/colisiones.py` (96 líneas)
+### 8.3 `Colisiones` — `sistema/colisiones.py` (193 líneas)
 
-Dos `@staticmethod` sin estado. El principio clave: **colisión por carácter**, no por rectángulo. Se comprueba que el carácter del sprite en la posición del proyectil no sea un espacio.
+Tres `@staticmethod` sin estado. El principio clave: **colisión por carácter**, no por rectángulo. Se comprueba que el carácter del sprite en la posición del proyectil no sea un espacio.
 
 #### `detectar_misiles(misiles, enemigos, escudos)`
 
@@ -438,12 +438,21 @@ Por cada bomba:
 2. Si no, recorre el sprite del jugador con la misma comparación por carácter; si hay carácter no vacío, `jugador.recibir_danio()`.
 3. Devuelve `bombas_restantes`.
 
+#### `detectar_bombas_jugador(bombas, enemigos, escudos)`
+
+Por cada bomba del jugador:
+
+1. Comprueba el impacto directo por carácter contra enemigos vivos.
+2. Si no hubo impacto directo, prueba los escudos con `recibir_danio()`.
+3. Si impactó, aplica una explosión a todos los enemigos vivos que tengan algún carácter de su sprite a distancia `<= Bomba.RADIO_EXPLOSION` (`5`) de la bomba, con `Bomba.DANIO_EXPLOSION` (`2`) una sola vez por enemigo; suma `enemigo.puntos` si muere.
+4. Devuelve `(bombas_restantes, enemigos_vivos, puntos_obtenidos)`.
+
 Consecuencias de este orden:
 
-- Los **escudos protegen tanto al jugador como a los enemigos**: misiles propios y bombas ajenas los erosionan.
-- Las bombas **nunca** dañan a otros enemigos.
+- Los **escudos protegen tanto al jugador como a los enemigos**: misiles propios y bombas ajenas los erosionan; las bombas del jugador también pueden impactarlos y explotar.
+- Las bombas del jugador **sí dañan a los enemigos** en área; las bombas enemigas nunca dañan a otros enemigos.
 - Los misiles **nunca** dañan al jugador.
-- Un solo impacto por proyectil por fotograma.
+- Hay un solo impacto directo por proyectil por fotograma; la explosión de una bomba del jugador es la excepción y puede afectar a varios enemigos a la vez.
 
 ### 8.4 `sistema/puntuacion.py`
 
@@ -453,18 +462,18 @@ Define `Puntuacion`, que encapsula el marcador (`__puntos` privado con getter `p
 
 ## 9. Bucle principal y ciclo de vida
 
-### 9.1 Inicialización — `Juego.__init__()` (`sistema/juego.py:46-61`)
+### 9.1 Inicialización — `Juego.__init__()` (`sistema/juego.py:47-62`)
 
-`__init__` crea `Pantalla`, `Controlador`, `Puntuacion`, fija `duracion_mensaje_nivel = 2.0` y delega el resto del estado a `reiniciar_partida()` (`sistema/juego.py:63-114`).
+`__init__` crea `Pantalla`, `Controlador`, `Puntuacion`, fija `duracion_mensaje_nivel = 2.0` y delega el resto del estado a `reiniciar_partida()` (`sistema/juego.py:64-119`).
 
 | Estado | Valor inicial |
 |---|---|
 | `pantalla`, `controlador` | Instancias creadas a partir de la ventana de `curses` |
-| `estado` | `MENU` (constantes `MENU`, `JUGANDO`, `DERROTA` en `sistema/juego.py:39-41`) |
+| `estado` | `MENU` (constantes `MENU`, `JUGANDO`, `DERROTA` en `sistema/juego.py:40-42`) |
 | `opcion_menu`, `puntos_finales` | `0` (Iniciar partida), `0` |
 | `puntuacion`, `nivel` | `Puntuacion()` en `__init__`; `reiniciar_partida()` la pone a 0 y el nivel a `1` |
 | `ultimo_bono` | `0` (se actualiza al limpiar una oleada) |
-| `cambiando_nivel`, `tiempo_inicio_nivel`, `duracion_mensaje_nivel` | `False`, `0`, `2.0` s |
+| `cambiando_nivel`, `tiempo_inicio_nivel`, `duracion_mensaje_nivel` | `False`, `time.monotonic()`, `2.0` s |
 | `jugador` | `Jugador(ancho // 2 - 2, alto - 4)` (se **recrea** en cada partida) |
 | `ancho`, `alto` | `pantalla.area_ancho`, `pantalla.area_alto` (se recalculan en cada partida) |
 | `enemigos` | `FabricaEnemigos.crear_formacion(ancho, 1, alto)` |
@@ -473,13 +482,13 @@ Define `Puntuacion`, que encapsula el marcador (`__puntos` privado con getter `p
 | `tiempo_movimiento_enemigos` / `intervalo_enemigos` | `time.monotonic()` / `1/12` s en el nivel 1 (`Juego._calcular_intervalo_enemigos()`) |
 | `tiempo_disparo_enemigo` / `intervalo_disparo_enemigo` | `time.monotonic()` / `3.0` s (desde `INTERVALO_DISPARO_ENEMIGO`) |
 | `tiempo_ultimo_misil` / `intervalo_misil` | `time.monotonic()` / `0.25` s (*cooldown* del jugador, desde `INTERVALO_MISIL_JUGADOR`) |
-| `tiempo_ultima_bomba` / `intervalo_bomba` | `0` / `3.0` s (**sin uso**, marcado `TODO(PDF)`) |
+| `tiempo_ultima_bomba` / `intervalo_bomba` | `time.monotonic()` / `3.0` s (bomba del jugador: 2 por nivel) |
 | `misiles`, `bombas_enemigas` | Listas vacías |
 | `ejecutando` | `True` |
 
 `reiniciar_partida()` restaura **todos** los intervalos desde `configuracion.py`, no solo los temporizadores: sin ello, una segunda partida heredaría la velocidad reducida del último nivel alcanzado. La duración del frame (`INTERVALO_FRAMES = 0.05`) también sale de ahí. `actualizar_enemigos()` y `disparar_enemigos()` acumulan el tiempo con `tiempo += intervalo` (en lugar de reiniciarlo a `ahora`) para que un segundo produzca exactamente `N` movimientos aunque el frame dure `0.05` s.
 
-### 9.2 `ejecutar()` (`sistema/juego.py:428-533`)
+### 9.2 `ejecutar()` (`sistema/juego.py:482-588`)
 
 ```
 mientras terminal inválida ──▶ aviso + actualizar_dimensiones()
@@ -518,7 +527,7 @@ Puntos clave:
 - Si una pantalla cambia de estado en la misma iteración, no se dibuja la anterior: se evita así un fotograma duplicado o con datos obsoletos.
 - Al morir el jugador se guarda `puntos_finales` y se pasa a `DERROTA`; `ejecutando` ya solo significa «salir del programa».
 
-### 9.3 Menú, derrota y reinicio (`sistema/juego.py:145-245`)
+### 9.3 Menú, derrota y reinicio (`sistema/juego.py:169-269`)
 
 `dibujar_menu()` muestra «SPACE INVADERS / MENU PRINCIPAL» con dos opciones (`Iniciar partida`, `Salir`); la seleccionada se resalta con `COLOR_JUGADOR` y un prefijo `> `. `procesar_menu()` usa `ARRIBA` (W o ↑) para seleccionar «Iniciar partida» y `ABAJO` (S o ↓) para «Salir», `CONFIRMAR` (Enter) o `DISPARAR` (Espacio) para elegir y `SALIR` (Q) para terminar. A/D y las flechas izquierda/derecha **ya no navegan el menú**: siguen moviendo al jugador durante la partida. Al elegir «Iniciar partida» se llama a `reiniciar_partida()` y se vacían las teclas pendientes antes de pasar a `JUGANDO`.
 
@@ -700,13 +709,13 @@ while self.ejecutando:
 
 ### Funciones lambda
 
-- `Juego.procesar_teclas()` (`sistema/juego.py:301-308`) define un diccionario `movimientos` con dos `lambda`: una para `"IZQUIERDA"` y otra para `"DERECHA"`. Se crean y ejecutan dentro del bucle del juego, capturan `self.ancho`/`self.alto` en el instante de la pulsación (resisten el redimensionado) y sustituyen la cadena `if/elif` para esas dos teclas.
-- `DISPARAR`, `BOMBA` y `SALIR` permanecen como ramas normales: `DISPARAR` tiene un cooldown de dos pasos y no conviene comprimirlo en una lambda.
+- `Juego.procesar_teclas()` (`sistema/juego.py:321-332`) define un diccionario `movimientos` con dos `lambda`: una para `"IZQUIERDA"` y otra para `"DERECHA"`. Se crean y ejecutan dentro del bucle del juego, capturan `self.ancho`/`self.alto` en el instante de la pulsación (resisten el redimensionado) y sustituyen la cadena `if/elif` para esas dos teclas.
+- `DISPARAR`, `BOMBA` y `SALIR` permanecen como ramas normales: `DISPARAR` aplica un *cooldown* de `0.25` s (5 frames de `0.05` s) y `BOMBA` gestiona el líquido de 2 bombas por nivel; no conviene comprimirlos en una lambda.
 
 ### Patrones
 
 - **Factory Method / Static Factory**: `FabricaEnemigos.crear_formacion(ancho, nivel, alto)` centraliza la creación de la formación y decide cuándo incluir al jefe.
-- **Métodos estáticos de servicio**: `Colisiones.detectar_misiles()` y `detectar_bombas()` agrupan lógica sin estado.
+- **Métodos estáticos de servicio**: `Colisiones.detectar_misiles()`, `detectar_bombas()` y `detectar_bombas_jugador()` agrupan lógica sin estado.
 - **Separación de responsabilidades**: `Juego` (reglas), `Pantalla` (render), `Controlador` (input), `Colisiones` (física), `Entidades` (modelo).
 
 ### Estilo
@@ -719,7 +728,7 @@ while self.ejecutando:
 
 ## 14. Scripts de prueba
 
-### `prueba_entidades.py` (304 líneas)
+### `prueba_entidades.py` (682 líneas)
 
 Script lineal sin `curses` que imprime por consola y usa `assert` para fallar si una comprobación no se cumple. Un helper `imprimir_sprite()` sustituye `█` por `#` para evitar el `UnicodeEncodeError` que provocaban los bloques del escudo en consolas Windows con codificación `cp1252`:
 
@@ -733,9 +742,13 @@ Script lineal sin `curses` que imprime por consola y usa `assert` para fallar si
 8. **Geometría y alcance**: crea una formación de nivel 2 en 66×18, comprueba 19 enemigos, jefe en `y=12`, sprite dentro del área y que 30 descensos no dejen ningún enemigo por encima del tope impactable (`alto - MARGEN_DESCENSO_ENEMIGOS`).
 9. **Colisiones del jefe**: tres misiles desde `alto - 4` eliminan al jefe y suman 50 puntos; un jefe en `fila_impacto + 1` permanece intacto.
 10. **Reinicio y resize sin curses**: sustituye `Pantalla`/`Controlador` por stubs, verifica `MENU`, temporizadores `> 0`, nivel/puntos/vidas iniciales, restaura el estado tras ensuciarlo y comprueba que `adaptar_redimension()` conserva las filas de los enemigos y reancla al jugador.
-11. Termina con `"TODAS LAS PRUEBAS FINALIZARON."` solo si todas las aserciones pasaron.
+11. **Velocidad `1 seg/N`**: comprueba los intervalos `1/12`, `1/13` y `1/30`; con un `RelojFalso` verifica 12 movimientos en 1 segundo y la acumulación del disparo enemigo.
+12. **Control del jugador**: con otro reloj falso comprueba el paso de 3 columnas por tecla y 4 disparos/s (`INTERVALO_MISIL_JUGADOR = 0.25`).
+13. **Colas de teclas**: usa un `Controlador` real con una ventana falsa para verificar que `leer_tecla()` drena todas las pulsaciones pendientes y devuelve la última acción reconocible.
+14. **Ritmo con `1 seg/N`**: un autoplayer determinista limpia la oleada 1 (`1/12` s) en unos 7.7 s y la 2 (`1/13` s) en unos 13.1 s.
+15. Termina con `"TODAS LAS PRUEBAS FINALIZARON."` solo si todas las aserciones pasaron.
 
-Ejecución: `.venv\Scripts\python prueba_entidades.py`.
+Ejecución: `.venv\Scripts\python -B prueba_entidades.py`.
 
 ### `prueba_pantalla.py` (175 líneas)
 
@@ -755,15 +768,15 @@ Ejecución: `.venv\Scripts\python prueba_pantalla.py`.
 
 ### Funcionalidad inconclusa
 
-1. **Bomba del jugador**: `Controlador` devuelve `"BOMBA"` y el marco anuncia `B: BOMBA`, pero `Juego.procesar_teclas()` hace `pass` (`sistema/juego.py:326-328`, marcado `TODO(PDF)`). `Jugador.lanzar_bomba()` y el par `tiempo_ultima_bomba`/`intervalo_bomba = 3.0` siguen definidos para esa mejora pendiente.
-2. **Tecla `Q` no documentada en el marco**: funciona en menú, partida y aviso de tamaño, pero la línea de controles del marco no la muestra (el menú sí la indica).
-3. **Vida extra por nivel**: el enunciado la pide cada cierto número de niveles; no hay implementación.
+1. **Tecla `Q` no documentada en el marco**: funciona en menú, partida y aviso de tamaño, pero la línea de controles del marco no la muestra (el menú sí la indica).
+2. **Vida extra por nivel**: el enunciado la pide cada cierto número de niveles; no hay implementación.
+3. **Diagrama JPG y ZIP de entrega**: la fuente PlantUML está actualizada en `diagrama.puml` (§17), pero faltan el JPG exportado y el `equipoN.zip`.
 
 ### Constantes y hardcodeo (resuelto)
 
 - Ya se usan `VIDAS_INICIALES`, `PUNTOS_ENEMIGO_*`, `N_INICIAL`/`INCREMENTO_N`/`N_MAXIMO`, `COLUMNAS_ENEMIGOS` y las nuevas constantes de intervalos/separaciones de `configuracion.py`.
 - Se eliminaron `VELOCIDAD_PROYECTILES` y `FILAS_ENEMIGOS` por no representar valores reales, junto con el código muerto `Jugador.__tiempo_disparo`, `Jugador.__tiempo_bomba` y `Pantalla.limpiar_area()`.
-- `Juego.tiempo_ultima_bomba`/`intervalo_bomba` se conservan con `TODO(PDF)` porque corresponden a la bomba pendiente.
+- `Juego.tiempo_ultima_bomba`/`intervalo_bomba` gestionan ya la bomba del jugador: 2 por nivel, con `Jugador.lanzar_bomba()` (`sistema/juego.py:350-361`).
 - Sigue hardcodeada la velocidad `1` celda/frame de `Misil` y `Bomba`: es la única forma coherente con sus coordenadas enteras (ver §6).
 
 ### Otros detalles
@@ -778,16 +791,17 @@ Ejecución: `.venv\Scripts\python prueba_pantalla.py`.
 
 ### Contraste con `ProgII_ProyectoFinal.pdf`
 
-El menú principal (*Iniciar partida / Salir*), el mensaje de derrota con el puntaje total y el retorno al menú con cualquier tecla **ya están implementados** (§9.3), igual que los dos `lambda` (§13), los puntos extra por limpiar una oleada (§11) y la velocidad de las oleadas: `Juego._calcular_intervalo_enemigos()` aplica `1 seg/N` con `N = 12` en el primer nivel (§11). Siguen pendientes la vida extra por nivel, el diagrama UML en JPG y el ZIP de entrega (la fuente PlantUML sí está en `diagrama.puml`, ver §17).
+El menú principal (*Iniciar partida / Salir*), el mensaje de derrota con el puntaje total y el retorno al menú con cualquier tecla **ya están implementados** (§9.3), igual que los dos `lambda` (§13), los puntos extra por limpiar una oleada (§11) y la velocidad de las oleadas: `Juego._calcular_intervalo_enemigos()` aplica `1 seg/N` con `N = 12` en el primer nivel (§11), y la bomba del jugador (§8.3, §9.3). Siguen pendientes la vida extra por nivel, el diagrama UML en JPG y el ZIP de entrega (la fuente PlantUML sí está en `diagrama.puml`, ver §17).
 
 ### Incidencias detectadas en la revisión
 
 Resueltas:
 
+- **Bomba del jugador**: `Juego.procesar_teclas()` (`sistema/juego.py:350-361`) lanza `Jugador.lanzar_bomba()` si quedan bombas y pasaron 3.0 s; `bombas_disponibles = 2` se restaura en cada nivel. `Colisiones.detectar_bombas_jugador()` (`sistema/colisiones.py:99-193`) aplica una explosión de radio 5 y 2 puntos de daño a los enemigos cercanos.
 - **Velocidad `1 seg/N`**: `Juego._calcular_intervalo_enemigos()` deriva el intervalo de `N_INICIAL`, `INCREMENTO_N` y `N_MAXIMO` (`1/12`, `1/13`, … hasta `1/30`). `actualizar_enemigos()` acumula el tiempo con `tiempo += intervalo`, de modo que un segundo de juego produce exactamente `N` movimientos aunque `INTERVALO_FRAMES` sea `0.05` s; con el esquema anterior los niveles 1 a 19 iban todos a 10 movimientos/s. El disparo enemigo pasó de `1.5` a `3.0` s de base para mantener un ritmo jugable. Después se ajustó el control del jugador a 3 columnas por tecla y *cooldown* de `0.25` s (4 disparos/s reales): la simulación con semillas fijas limpia la oleada 1 en unos 7.7 s y la 2 en unos 13.1 s, con 0-1 vidas perdidas. Se descartó subir el misil a 2 celdas/frame porque, con la colisión por igualdad exacta de fila, la horda en `y=12` y el jefe quedaban inalcanzables. La comprobación en consola real (`WriteConsoleInputW`) detectó que la cola de repeticiones movía 12 columnas después de soltar `D`; `Controlador.leer_tecla()` ahora drena el frame completo y el sobrepaso quedó en 3 columnas (un paso), con 4 disparos/s confirmados en TTY.
 - **Softlock por descenso**: `Enemigo.mover()` limita Y a `alto - MARGEN_DESCENSO_ENEMIGOS` (`entidades/enemigo.py:31-36`). En 70×25 el tope es `18 - 6 = 12`, la fila más baja que alcanza un misil lanzado desde `alto - 4`. La horda sigue zigzagueando pero siempre conserva una celda impactable; las bombas enemigas vuelven a nacer dentro del área.
 - **Jefe inalcanzable**: `FabricaEnemigos.crear_formacion(ancho, nivel, alto)` calcula `y_jefe = min(17, alto - MARGEN_DESCENSO_ENEMIGOS)` (`entidades/fabrica_enemigos.py:64-77`), por lo que en 70×25 nace en `y = 12`, con sus 4 filas visibles (`sistema/pantalla.py:244-245`) y 3 impactos en la misma columna lo eliminan.
-- **Temporizadores a 0**: `reiniciar_partida()` usa una sola marca `time.monotonic()` para los cuatro temporizadores (`sistema/juego.py:77-108`), así que la primera partida no se mueve/dispara en el primer frame y la segunda hereda el mismo estado limpio.
+- **Temporizadores a 0**: `reiniciar_partida()` usa una sola marca `time.monotonic()` para los cuatro temporizadores (`sistema/juego.py:64-119`), así que la primera partida no se mueve/dispara en el primer frame y la segunda hereda el mismo estado limpio.
 
 Pendiente:
 
@@ -837,7 +851,7 @@ Pendiente:
 
 ## 17. Diagrama de clases
 
-El diagrama se generó a partir del **código ejecutable**, no de esta documentación, y se mantiene como fuente PlantUML en **`diagrama.puml`** (raíz del repositorio). Incluye las **16 clases de producción**; `prueba_pantalla.py` no define clases y `prueba_entidades.py` solo define los stubs `PantallaFalsa`/`ControladorFalso` para probar `Juego` sin curses (no se incluyen en el diagrama). Los tipos que aparecen son inferidos: el proyecto no usa anotaciones de tipo.
+El diagrama se generó a partir del **código ejecutable**, no de esta documentación, y se mantiene como fuente PlantUML en **`diagrama.puml`** (raíz del repositorio). Incluye las **16 clases de producción**; `prueba_pantalla.py` no define clases y `prueba_entidades.py` solo define las clases de apoyo `PantallaFalsa`, `ControladorFalso`, `RelojFalso`, `ControladorMovimiento` y `VentanaTeclas` para probar `Juego` sin curses (no se incluyen en el diagrama). Los tipos que aparecen son inferidos: el proyecto no usa anotaciones de tipo.
 
 ```plantuml
 @startuml
@@ -914,6 +928,8 @@ class Misil {
 
 class Bomba {
   ' super().__init__(x, y, 1) — baja, dibuja "*"
+  +{static} int RADIO_EXPLOSION = 5
+  +{static} int DANIO_EXPLOSION = 2
   +void mover()
   +str dibujar()
 }
@@ -934,6 +950,7 @@ class FabricaEnemigos {
 class Colisiones {
   +{static} tuple detectar_misiles(List~Misil~ misiles, List~Enemigo~ enemigos, List~Escudo~ escudos)
   +{static} List~Bomba~ detectar_bombas(List~Bomba~ bombas, Jugador jugador, List~Escudo~ escudos)
+  +{static} tuple detectar_bombas_jugador(List~Bomba~ bombas, List~Enemigo~ enemigos, List~Escudo~ escudos)
 }
 
 class Puntuacion {
@@ -998,11 +1015,15 @@ class Juego {
   -int direccion_enemigos
   -List~Misil~ misiles
   -List~Bomba~ bombas_enemigas
+  -List~Bomba~ bombas_jugador
+  -int bombas_disponibles
   -bool ejecutando
   -str estado
   -int opcion_menu
   -int puntos_finales
   +void reiniciar_partida()
+  +float _calcular_intervalo_enemigos(int nivel)
+  +void _reanclar_tiempos()
   +void _mostrar_mensaje_tamano()
   +void _procesar_tamano_invalido()
   +void _dibujar_opcion(int fila, str texto, bool seleccionada)
@@ -1046,17 +1067,17 @@ Juego "1" o-- "0..*" Bomba
 
 ' ---------- Creación y dependencias de uso ----------
 Jugador ..> Misil : disparar()
-Jugador ..> Bomba : lanzar_bomba() (sin uso)
+Jugador ..> Bomba : lanzar_bomba()
 Enemigo ..> Bomba : disparar()
 FabricaEnemigos ..> EnemigoBajo : crear_formacion()
 FabricaEnemigos ..> EnemigoMedio : crear_formacion()
 FabricaEnemigos ..> EnemigoJefe : crear_formacion()
 Juego ..> FabricaEnemigos : crear_formacion()
-Juego ..> Colisiones : detectar_misiles() / detectar_bombas()
+Juego ..> Colisiones : detectar_misiles() / detectar_bombas() / detectar_bombas_jugador()
 Colisiones ..> Escudo : recibir_danio()
 Colisiones ..> Jugador : recibir_danio()
 Colisiones ..> Misil : x, y
-Colisiones ..> Bomba : x, y
+Colisiones ..> Bomba : x, y, RADIO_EXPLOSION, DANIO_EXPLOSION
 
 ' ---------- Notas ----------
 note right of Nave
@@ -1067,6 +1088,11 @@ end note
 note right of Enemigo
   Sigue siendo abstracta: redeclara dibujar()
   como @abstractmethod.
+end note
+
+note right of Bomba
+  La bomba del jugador explosiona:
+  radio 5 y 2 puntos de daño.
 end note
 
 note right of Escudo
@@ -1087,6 +1113,7 @@ end note
 note right of Juego
   Orquesta estado, input, temporizadores,
   colisiones, niveles y render.
+  2 bombas de jugador por nivel.
 end note
 
 legend right
@@ -1113,4 +1140,4 @@ end legend
 | `FabricaEnemigos ..> Enemigo*` | Factory estático: 18 enemigos y, desde el nivel 2, un jefe. |
 | `Colisiones ..> ...` | Servicio estático sin imports: accede a `x`/`y`, `dibujar()`, `recibir_danio()` por duck typing. |
 
-Dos detalles del estado actual quedan reflejados explícitamente: `Jugador.lanzar_bomba()` existe pero no se usa en la partida (`BOMBA` es `pass` en `procesar_teclas()`), y `sistema/puntuacion.py` define `Puntuacion`, que encapsula el marcador que antes vivía en `Juego.puntos` y aplica el bono por oleada con `sumar_oleada()`.
+Dos detalles del estado actual quedan reflejados explícitamente: `Jugador.lanzar_bomba()` se usa desde `Juego.procesar_teclas()` cuando se pulsa `B`, y `sistema/puntuacion.py` define `Puntuacion`, que encapsula el marcador que antes vivía en `Juego.puntos` y aplica el bono por oleada con `sumar_oleada()`.

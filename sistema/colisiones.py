@@ -105,66 +105,6 @@ class Colisiones:
 
             impacto = False
 
-            # Comprobar colisiones contra enemigos
-            for enemigo in enemigos:
-
-                if not enemigo.esta_viva():
-                    continue
-
-                sprite = enemigo.dibujar()
-
-                for fila, linea in enumerate(sprite):
-
-                    if enemigo.y + fila == bomba.y:
-
-                        if enemigo.x <= bomba.x < enemigo.x + len(linea):
-
-                            if linea[bomba.x - enemigo.x] != " ":
-
-                                enemigo.recibir_danio()
-                                impacto = True
-
-                                if not enemigo.esta_viva():
-                                    puntos_obtenidos += enemigo.puntos
-
-                                break
-
-                    if impacto:
-                        break
-
-                if impacto:
-                    break
-
-            # Comprobar colisiones contra escudos
-            if not impacto:
-
-                for escudo in escudos:
-
-                    if escudo.recibir_danio(bomba.x, bomba.y):
-                        impacto = True
-                        break
-
-            if not impacto:
-                bombas_restantes.append(bomba)
-
-        enemigos_vivos = [
-            enemigo for enemigo in enemigos
-            if enemigo.esta_viva()
-        ]
-
-        return bombas_restantes, enemigos_vivos, puntos_obtenidos
-
-
-    @staticmethod
-    def detectar_bombas_jugador(bombas, enemigos, escudos):
-
-        bombas_restantes = []
-        puntos_obtenidos = 0
-
-        for bomba in bombas:
-
-            impacto = False
-
             # Comprobar impacto directo contra enemigos
             for enemigo in enemigos:
 

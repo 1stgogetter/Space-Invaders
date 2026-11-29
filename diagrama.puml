@@ -72,6 +72,8 @@ class Misil {
 
 class Bomba {
   ' super().__init__(x, y, 1) — baja, dibuja "*"
+  +{static} int RADIO_EXPLOSION = 5
+  +{static} int DANIO_EXPLOSION = 2
   +void mover()
   +str dibujar()
 }
@@ -92,6 +94,7 @@ class FabricaEnemigos {
 class Colisiones {
   +{static} tuple detectar_misiles(List~Misil~ misiles, List~Enemigo~ enemigos, List~Escudo~ escudos)
   +{static} List~Bomba~ detectar_bombas(List~Bomba~ bombas, Jugador jugador, List~Escudo~ escudos)
+  +{static} tuple detectar_bombas_jugador(List~Bomba~ bombas, List~Enemigo~ enemigos, List~Escudo~ escudos)
 }
 
 class Puntuacion {
@@ -156,11 +159,15 @@ class Juego {
   -int direccion_enemigos
   -List~Misil~ misiles
   -List~Bomba~ bombas_enemigas
+  -List~Bomba~ bombas_jugador
+  -int bombas_disponibles
   -bool ejecutando
   -str estado
   -int opcion_menu
   -int puntos_finales
   +void reiniciar_partida()
+  +float _calcular_intervalo_enemigos(int nivel)
+  +void _reanclar_tiempos()
   +void _mostrar_mensaje_tamano()
   +void _procesar_tamano_invalido()
   +void _dibujar_opcion(int fila, str texto, bool seleccionada)
@@ -204,17 +211,17 @@ Juego "1" o-- "0..*" Bomba
 
 ' ---------- Creación y dependencias de uso ----------
 Jugador ..> Misil : disparar()
-Jugador ..> Bomba : lanzar_bomba() (sin uso)
+Jugador ..> Bomba : lanzar_bomba()
 Enemigo ..> Bomba : disparar()
 FabricaEnemigos ..> EnemigoBajo : crear_formacion()
 FabricaEnemigos ..> EnemigoMedio : crear_formacion()
 FabricaEnemigos ..> EnemigoJefe : crear_formacion()
 Juego ..> FabricaEnemigos : crear_formacion()
-Juego ..> Colisiones : detectar_misiles() / detectar_bombas()
+Juego ..> Colisiones : detectar_misiles() / detectar_bombas() / detectar_bombas_jugador()
 Colisiones ..> Escudo : recibir_danio()
 Colisiones ..> Jugador : recibir_danio()
 Colisiones ..> Misil : x, y
-Colisiones ..> Bomba : x, y
+Colisiones ..> Bomba : x, y, RADIO_EXPLOSION, DANIO_EXPLOSION
 
 ' ---------- Notas ----------
 note right of Nave
@@ -225,6 +232,11 @@ end note
 note right of Enemigo
   Sigue siendo abstracta: redeclara dibujar()
   como @abstractmethod.
+end note
+
+note right of Bomba
+  La bomba del jugador explosiona:
+  radio 5 y 2 puntos de daño.
 end note
 
 note right of Escudo
@@ -245,6 +257,7 @@ end note
 note right of Juego
   Orquesta estado, input, temporizadores,
   colisiones, niveles y render.
+  2 bombas de jugador por nivel.
 end note
 
 legend right
