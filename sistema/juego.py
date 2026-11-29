@@ -18,12 +18,12 @@ from recursos.configuracion import (
     COLOR_ENEMIGO_MEDIO,
     COLOR_ENEMIGO_JEFE,
     COLOR_ESCUDO,
-    VELOCIDAD_ENEMIGOS,
+    N_INICIAL,
+    INCREMENTO_N,
+    N_MAXIMO,
     INTERVALO_DISPARO_ENEMIGO,
     INTERVALO_MISIL_JUGADOR,
     INTERVALO_FRAMES,
-    INTERVALO_ENEMIGOS_MINIMO,
-    REDUCCION_INTERVALO_ENEMIGOS,
     INTERVALO_DISPARO_ENEMIGO_MINIMO,
     REDUCCION_INTERVALO_DISPARO
 )
@@ -97,7 +97,9 @@ class Juego:
         self.direccion_enemigos = 1
 
         self.tiempo_movimiento_enemigos = ahora
-        self.intervalo_enemigos = VELOCIDAD_ENEMIGOS
+        self.intervalo_enemigos = self._calcular_intervalo_enemigos(
+            self.nivel
+        )
 
         self.tiempo_disparo_enemigo = ahora
         self.intervalo_disparo_enemigo = INTERVALO_DISPARO_ENEMIGO
@@ -115,6 +117,25 @@ class Juego:
         self.bombas_jugador = []
 
         self.ejecutando = True
+
+    def _calcular_intervalo_enemigos(self, nivel):
+
+        # El enunciado exige zigzag a 1 seg/N, con N = 12 en el nivel 1
+        n = min(
+            N_MAXIMO,
+            N_INICIAL + (nivel - 1) * INCREMENTO_N
+        )
+
+        return 1.0 / n
+
+    def _reanclar_tiempos(self):
+
+        ahora = time.monotonic()
+
+        self.tiempo_movimiento_enemigos = ahora
+        self.tiempo_disparo_enemigo = ahora
+        self.tiempo_ultimo_misil = ahora
+        self.tiempo_ultima_bomba = ahora
 
     def _mostrar_mensaje_tamano(self):
 
@@ -303,10 +324,10 @@ class Juego:
 
         movimientos = {
             "IZQUIERDA": lambda: self.jugador.mover(
-                -2, 0, self.ancho, self.alto
+                -3, 0, self.ancho, self.alto
             ),
             "DERECHA": lambda: self.jugador.mover(
-                2, 0, self.ancho, self.alto
+                3, 0, self.ancho, self.alto
             ),
         }
 
@@ -480,6 +501,7 @@ class Juego:
             if not self.pantalla.pantalla_valida():
 
                 self._procesar_tamano_invalido()
+                self._reanclar_tiempos()
                 continue
 
             # Actualizar dimensiones del area de juego
@@ -580,11 +602,9 @@ class Juego:
         self.cambiando_nivel = True
         self.tiempo_inicio_nivel = time.monotonic()
 
-        # Aumentar progresivamente la dificultad
-        self.intervalo_enemigos = max(
-            INTERVALO_ENEMIGOS_MINIMO,
-            VELOCIDAD_ENEMIGOS
-            - (self.nivel - 1) * REDUCCION_INTERVALO_ENEMIGOS
+        # El zigzag acelera segun 1 seg/N (N crece con el nivel)
+        self.intervalo_enemigos = self._calcular_intervalo_enemigos(
+            self.nivel
         )
 
         self.intervalo_disparo_enemigo = max(
@@ -652,70 +672,81 @@ class Juego:
     def actualizar_enemigos(self):
 
         ahora = time.monotonic()
+        pasos = 0
 
-        if ahora - self.tiempo_movimiento_enemigos < self.intervalo_enemigos:
-            return
+        # Acumular el tiempo para respetar 1 seg/N aunque el frame sea mayor
+        while (
+            ahora - self.tiempo_movimiento_enemigos
+            >= self.intervalo_enemigos
+            and pasos < 4
+        ):
 
-        self.tiempo_movimiento_enemigos = ahora
+            self.tiempo_movimiento_enemigos += self.intervalo_enemigos
+            pasos += 1
 
-        # Comprobar si algún enemigo alcanzó un extremo
-        cambiar_direccion = False
+            # Comprobar si algún enemigo alcanzó un extremo
+            cambiar_direccion = False
 
-        for enemigo in self.enemigos:
+            for enemigo in self.enemigos:
 
-            ancho_sprite = max(
-                len(linea) for linea in enemigo.dibujar()
-            )
+                ancho_sprite = max(
+                    len(linea) for linea in enemigo.dibujar()
+                )
 
-            if self.direccion_enemigos > 0:
-                if enemigo.x + ancho_sprite >= self.ancho - 1:
-                    cambiar_direccion = True
+                if self.direccion_enemigos > 0:
+                    if enemigo.x + ancho_sprite >= self.ancho - 1:
+                        cambiar_direccion = True
+
+                else:
+                    if enemigo.x <= 0:
+                        cambiar_direccion = True
+
+            # Cambiar dirección y bajar una posición
+            if cambiar_direccion:
+
+                self.direccion_enemigos *= -1
+
+                for enemigo in self.enemigos:
+                    enemigo.mover(
+                        0, 1,
+                        self.ancho,
+                        self.alto
+                    )
 
             else:
-                if enemigo.x <= 0:
-                    cambiar_direccion = True
 
-        # Cambiar dirección y bajar una posición
-        if cambiar_direccion:
-
-            self.direccion_enemigos *= -1
-
-            for enemigo in self.enemigos:
-                enemigo.mover(
-                    0, 1,
-                    self.ancho,
-                    self.alto
-                )
-
-        else:
-
-            for enemigo in self.enemigos:
-                enemigo.mover(
-                    self.direccion_enemigos,
-                    0,
-                    self.ancho,
-                    self.alto
-                )
+                for enemigo in self.enemigos:
+                    enemigo.mover(
+                        self.direccion_enemigos,
+                        0,
+                        self.ancho,
+                        self.alto
+                    )
 
 
     def disparar_enemigos(self):
 
         ahora = time.monotonic()
+        disparos = 0
 
-        if ahora - self.tiempo_disparo_enemigo < self.intervalo_disparo_enemigo:
-            return
+        while (
+            ahora - self.tiempo_disparo_enemigo
+            >= self.intervalo_disparo_enemigo
+            and disparos < 2
+        ):
 
-        self.tiempo_disparo_enemigo = ahora
+            self.tiempo_disparo_enemigo += self.intervalo_disparo_enemigo
+            disparos += 1
 
-        if not self.enemigos:
-            return
+            if not self.enemigos:
+                return
 
-        # Seleccionar un enemigo aleatorio
-        enemigo = random.choice(self.enemigos)
+            # Seleccionar un enemigo aleatorio
+            enemigo = random.choice(self.enemigos)
 
-        self.bombas_enemigas.append(
-            enemigo.disparar()
-        )
+            self.bombas_enemigas.append(
+                enemigo.disparar()
+            )
 
     
     def detectar_colisiones(self):

@@ -77,7 +77,7 @@ SpaceInvaders/
     ├── __init__.py
     ├── juego.py                  # Juego: estados, bucle y reglas (693 líneas)
     ├── pantalla.py               # Pantalla: marco, texto centrado y sprites (281 líneas)
-    ├── controlador.py            # Controlador: traducción de teclas (53 líneas)
+    ├── controlador.py            # Controlador: traducción de teclas (64 líneas)
     ├── colisiones.py             # Colisiones: lógica estática de impactos
     └── puntuacion.py             # Puntuacion: marcador del jugador
 ```
@@ -203,7 +203,7 @@ except KeyboardInterrupt:
 
 ## 6. Configuración: `recursos/configuracion.py`
 
-44 líneas con todas las constantes globales:
+45 líneas con todas las constantes globales:
 
 | Constante | Valor | Uso real |
 |---|---|---|
@@ -212,16 +212,15 @@ except KeyboardInterrupt:
 | `VIDAS_INICIALES` | `3` | `Jugador.__init__` |
 | `PUNTOS_ENEMIGO_BAJO/MEDIO/JEFE` | `10/20/50` | `EnemigoBajo`/`EnemigoMedio`/`EnemigoJefe` |
 | `BONO_OLEADA` | `100` | `Puntuacion.sumar_oleada()`: bono por oleada completada |
-| `VELOCIDAD_ENEMIGOS` | `0.8` | Intervalo inicial y base de la progresión en `Juego` |
-| `INTERVALO_DISPARO_ENEMIGO` | `1.5` | Intervalo inicial y base de la progresión |
-| `INTERVALO_MISIL_JUGADOR` | `0.35` | *Cooldown* del jugador |
+| `N_INICIAL`, `INCREMENTO_N`, `N_MAXIMO` | `12`, `1`, `30` | Fórmula `1 seg/N` del enunciado: N crece por nivel y se topa en 30 |
+| `INTERVALO_DISPARO_ENEMIGO` | `3.0` | Intervalo inicial del disparo enemigo |
+| `INTERVALO_MISIL_JUGADOR` | `0.25` | *Cooldown* del jugador (4 disparos/s) |
 | `INTERVALO_FRAMES` | `0.05` | Duración del frame y del aviso de tamaño |
-| `INTERVALO_ENEMIGOS_MINIMO`, `REDUCCION_INTERVALO_ENEMIGOS` | `0.25`, `0.08` | Progresión de dificultad |
-| `INTERVALO_DISPARO_ENEMIGO_MINIMO`, `REDUCCION_INTERVALO_DISPARO` | `0.45`, `0.12` | Progresión de dificultad |
+| `INTERVALO_DISPARO_ENEMIGO_MINIMO`, `REDUCCION_INTERVALO_DISPARO` | `1.2`, `0.12` | Progresión del disparo enemigo |
 | `COLUMNAS_ENEMIGOS`, `SEPARACION_ENEMIGOS_X`, `SEPARACION_FILAS_ENEMIGOS` | `6`, `9`, `5` | Formación en `FabricaEnemigos` |
 | `MARGEN_DESCENSO_ENEMIGOS` | `6` | Tope de descenso de la horda (`Enemigo.mover()`) y del jefe (`FabricaEnemigos`) |
 
-Se eliminaron `VELOCIDAD_PROYECTILES` (`0.08`) y `FILAS_ENEMIGOS` (`3`): el primero no coincidía con la velocidad real (`1` celda/frame en `Misil` y `Bomba`) y el segundo no es un parámetro conmutable porque cada fila tiene tipo y desplazamiento distintos.
+Se eliminaron `VELOCIDAD_PROYECTILES` (`0.08`), `FILAS_ENEMIGOS` (`3`) y las antiguas constantes de velocidad de la horda (`VELOCIDAD_ENEMIGOS`, `INTERVALO_ENEMIGOS_MINIMO`, `REDUCCION_INTERVALO_ENEMIGOS`): las dos primeras no representaban valores reales y las últimas fueron sustituidas por la fórmula `1 seg/N` del enunciado.
 
 Tabla de colores configurada en `Pantalla.configurar_colores()` (`sistema/pantalla.py:53-103`):
 
@@ -346,14 +345,14 @@ Devuelve una lista de 18 enemigos (nivel 1) o 19 (nivel ≥ 2). Usa `COLUMNAS_EN
 
 ## 8. Capa del sistema (`sistema/`)
 
-### 8.1 `Controlador` — `sistema/controlador.py` (53 líneas)
+### 8.1 `Controlador` — `sistema/controlador.py` (64 líneas)
 
 ```python
 self.ventana.nodelay(True)    # getch() no bloquea
 self.ventana.keypad(True)     # flechas como códigos KEY_LEFT/KEY_RIGHT
 ```
 
-`leer_tecla_cruda()` devuelve el entero de `getch()` (`-1` si no hay tecla, porque `nodelay` está activo); `leer_tecla()` delega en ella y devuelve **una** acción por llamada (una tecla por frame):
+`leer_tecla_cruda()` devuelve el entero de `getch()` (`-1` si no hay tecla, porque `nodelay` está activo); `leer_tecla()` drena **todas** las teclas pendientes del frame y devuelve la última acción reconocible (o `None` si no hubo ninguna). Así la repetición del teclado, más rápida que los 20 fps del juego, no deja una cola que siga moviendo al jugador después de soltar la tecla:
 
 | Tecla | Acción devuelta |
 |---|---|
@@ -471,14 +470,14 @@ Define `Puntuacion`, que encapsula el marcador (`__puntos` privado con getter `p
 | `enemigos` | `FabricaEnemigos.crear_formacion(ancho, 1, alto)` |
 | `escudos` | 3 escudos creados en `(0, 0)` y colocados por `_reposicionar_escudos()`: `separacion = ancho // 4`, `y = alto - 12`, `x = separacion*(i+1) - ancho_escudo//2` con clamp (se **recrean** en cada partida) |
 | `direccion_enemigos` | `1` (derecha) |
-| `tiempo_movimiento_enemigos` / `intervalo_enemigos` | `0` / `0.8` s (`sistema/juego.py:97-98`, desde `VELOCIDAD_ENEMIGOS`) |
-| `tiempo_disparo_enemigo` / `intervalo_disparo_enemigo` | `0` / `1.5` s (desde `INTERVALO_DISPARO_ENEMIGO`) |
-| `tiempo_ultimo_misil` / `intervalo_misil` | `0` / `0.35` s (*cooldown* del jugador, desde `INTERVALO_MISIL_JUGADOR`) |
+| `tiempo_movimiento_enemigos` / `intervalo_enemigos` | `time.monotonic()` / `1/12` s en el nivel 1 (`Juego._calcular_intervalo_enemigos()`) |
+| `tiempo_disparo_enemigo` / `intervalo_disparo_enemigo` | `time.monotonic()` / `3.0` s (desde `INTERVALO_DISPARO_ENEMIGO`) |
+| `tiempo_ultimo_misil` / `intervalo_misil` | `time.monotonic()` / `0.25` s (*cooldown* del jugador, desde `INTERVALO_MISIL_JUGADOR`) |
 | `tiempo_ultima_bomba` / `intervalo_bomba` | `0` / `3.0` s (**sin uso**, marcado `TODO(PDF)`) |
 | `misiles`, `bombas_enemigas` | Listas vacías |
 | `ejecutando` | `True` |
 
-`reiniciar_partida()` restaura **todos** los intervalos desde `configuracion.py`, no solo los temporizadores: sin ello, una segunda partida heredaría la velocidad reducida del último nivel alcanzado. La duración del frame (`INTERVALO_FRAMES = 0.05`) también sale de ahí.
+`reiniciar_partida()` restaura **todos** los intervalos desde `configuracion.py`, no solo los temporizadores: sin ello, una segunda partida heredaría la velocidad reducida del último nivel alcanzado. La duración del frame (`INTERVALO_FRAMES = 0.05`) también sale de ahí. `actualizar_enemigos()` y `disparar_enemigos()` acumulan el tiempo con `tiempo += intervalo` (en lugar de reiniciarlo a `ahora`) para que un segundo produzca exactamente `N` movimientos aunque el frame dure `0.05` s.
 
 ### 9.2 `ejecutar()` (`sistema/juego.py:428-533`)
 
@@ -527,10 +526,10 @@ Puntos clave:
 
 ### 9.4 `procesar_teclas()` (líneas 297-332)
 
-- `IZQUIERDA` → `jugador.mover(-2, 0, ancho, alto)`.
-- `DERECHA` → `jugador.mover(2, 0, ancho, alto)`.
-- `DISPARAR` → si `time.monotonic() - tiempo_ultimo_misil >= 0.35`, añade `jugador.disparar()` y actualiza el temporizador.
-- `BOMBA` → **`pass`** (pendiente).
+- `IZQUIERDA` → `jugador.mover(-3, 0, ancho, alto)`.
+- `DERECHA` → `jugador.mover(3, 0, ancho, alto)`.
+- `DISPARAR` → si `time.monotonic() - tiempo_ultimo_misil >= 0.25`, añade `jugador.disparar()` y actualiza el temporizador.
+- `BOMBA` → si quedan bombas y pasaron 3.0 s, añade `jugador.lanzar_bomba()` y descuenta una.
 - `SALIR` → `ejecutando = False`.
 
 ### 9.5 `actualizar_proyectiles()` (líneas 334-355)
@@ -596,8 +595,8 @@ Ejemplo para un misil en `(x=12, y=5)` contra un enemigo en `(x=10, y=4)` con sp
   - `nivel += 1`.
   - `cambiando_nivel = True`, `tiempo_inicio_nivel = now`.
   - Recalcula intervalos:
-    - `intervalo_enemigos = max(0.25, 0.8 - (nivel - 1) * 0.08)`.
-    - `intervalo_disparo_enemigo = max(0.45, 1.5 - (nivel - 1) * 0.12)`.
+    - `intervalo_enemigos = 1 / min(N_MAXIMO, N_INICIAL + (nivel - 1) * INCREMENTO_N)` (es decir, `1/12`, `1/13`, `1/14`, … hasta `1/30`).
+    - `intervalo_disparo_enemigo = max(1.2, 3.0 - (nivel - 1) * 0.12)`. El disparo se espació respecto a la versión anterior (`1.5` s) para compensar que el zigzag pasó de 1.2 a 12 movimientos por segundo.
 - Durante 2 segundos se llama a `dibujar_mensaje_nivel()`, que dibuja el marco, `¡NIVEL X!` centrado en el área de juego con el color del jugador y, dos filas más abajo, `BONO POR OLEADA: +N` en verde.
 - Pasado ese tiempo, `preparar_nuevo_nivel()`:
   - Crea una nueva formación con `FabricaEnemigos.crear_formacion(ancho, nivel, alto)`.
@@ -609,15 +608,15 @@ Ejemplo para un misil en `(x=12, y=5)` contra un enemigo en `(x=10, y=4)` con sp
 
 | Nivel | Intervalo movimiento | Intervalo disparo | Jefe |
 |---:|---:|---:|---|
-| 1 | 0.80 s | 1.50 s | No |
-| 2 | 0.72 s | 1.38 s | Sí |
-| 3 | 0.64 s | 1.26 s | Sí |
-| 4 | 0.56 s | 1.14 s | Sí |
-| 5 | 0.48 s | 1.02 s | Sí |
+| 1 | 0.083 s (1/12) | 3.00 s | No |
+| 2 | 0.077 s (1/13) | 2.88 s | Sí |
+| 3 | 0.071 s (1/14) | 2.76 s | Sí |
+| 4 | 0.067 s (1/15) | 2.64 s | Sí |
+| 5 | 0.063 s (1/16) | 2.52 s | Sí |
 | … | … | … | Sí |
-| ≥ 8 | 0.25 s (mínimo) | 0.45 s (mínimo) | Sí |
+| ≥ 19 | 0.033 s (1/30, mínimo) | 1.20 s (mínimo desde nivel 16) | Sí |
 
-El *cooldown* del jugador (`0.35 s`) y la velocidad de los proyectiles (1 celda/frame) son constantes.
+El *cooldown* del jugador (`0.25 s`) y la velocidad de los proyectiles (1 celda/frame) son constantes. El paso lateral es de 3 columnas por tecla, para que el jugador pueda seguir el zigzag de 12-30 columnas/s sin depender solo de la repetición del teclado.
 
 La bonificación por oleada completada sigue `BONO_OLEADA * nivel_completado` (`100 × nivel`): al limpiar el nivel 1 se suman `+100`, al limpiar el 2 se suman `+200`, y así sucesivamente. Se calcula con el nivel **completado**, antes de incrementar `self.nivel`.
 
@@ -762,7 +761,7 @@ Ejecución: `.venv\Scripts\python prueba_pantalla.py`.
 
 ### Constantes y hardcodeo (resuelto)
 
-- Ya se usan `VIDAS_INICIALES`, `PUNTOS_ENEMIGO_*`, `VELOCIDAD_ENEMIGOS`, `COLUMNAS_ENEMIGOS` y las nuevas constantes de intervalos/separaciones de `configuracion.py`.
+- Ya se usan `VIDAS_INICIALES`, `PUNTOS_ENEMIGO_*`, `N_INICIAL`/`INCREMENTO_N`/`N_MAXIMO`, `COLUMNAS_ENEMIGOS` y las nuevas constantes de intervalos/separaciones de `configuracion.py`.
 - Se eliminaron `VELOCIDAD_PROYECTILES` y `FILAS_ENEMIGOS` por no representar valores reales, junto con el código muerto `Jugador.__tiempo_disparo`, `Jugador.__tiempo_bomba` y `Pantalla.limpiar_area()`.
 - `Juego.tiempo_ultima_bomba`/`intervalo_bomba` se conservan con `TODO(PDF)` porque corresponden a la bomba pendiente.
 - Sigue hardcodeada la velocidad `1` celda/frame de `Misil` y `Bomba`: es la única forma coherente con sus coordenadas enteras (ver §6).
@@ -779,12 +778,13 @@ Ejecución: `.venv\Scripts\python prueba_pantalla.py`.
 
 ### Contraste con `ProgII_ProyectoFinal.pdf`
 
-El menú principal (*Iniciar partida / Salir*), el mensaje de derrota con el puntaje total y el retorno al menú con cualquier tecla **ya están implementados** (§9.3), igual que los dos `lambda` (§13) y los puntos extra por limpiar una oleada (§11). Siguen pendientes la vida extra por nivel, el diagrama UML en JPG y el ZIP de entrega (la fuente PlantUML sí está en `diagrama.puml`, ver §17), y la velocidad de las oleadas (`sistema/juego.py:551-561`) no sigue la fórmula `1 seg/N` con `N = 12`.
+El menú principal (*Iniciar partida / Salir*), el mensaje de derrota con el puntaje total y el retorno al menú con cualquier tecla **ya están implementados** (§9.3), igual que los dos `lambda` (§13), los puntos extra por limpiar una oleada (§11) y la velocidad de las oleadas: `Juego._calcular_intervalo_enemigos()` aplica `1 seg/N` con `N = 12` en el primer nivel (§11). Siguen pendientes la vida extra por nivel, el diagrama UML en JPG y el ZIP de entrega (la fuente PlantUML sí está en `diagrama.puml`, ver §17).
 
 ### Incidencias detectadas en la revisión
 
-Resueltas en el *working tree* (sin cambiar la fórmula de velocidad):
+Resueltas:
 
+- **Velocidad `1 seg/N`**: `Juego._calcular_intervalo_enemigos()` deriva el intervalo de `N_INICIAL`, `INCREMENTO_N` y `N_MAXIMO` (`1/12`, `1/13`, … hasta `1/30`). `actualizar_enemigos()` acumula el tiempo con `tiempo += intervalo`, de modo que un segundo de juego produce exactamente `N` movimientos aunque `INTERVALO_FRAMES` sea `0.05` s; con el esquema anterior los niveles 1 a 19 iban todos a 10 movimientos/s. El disparo enemigo pasó de `1.5` a `3.0` s de base para mantener un ritmo jugable. Después se ajustó el control del jugador a 3 columnas por tecla y *cooldown* de `0.25` s (4 disparos/s reales): la simulación con semillas fijas limpia la oleada 1 en unos 7.7 s y la 2 en unos 13.1 s, con 0-1 vidas perdidas. Se descartó subir el misil a 2 celdas/frame porque, con la colisión por igualdad exacta de fila, la horda en `y=12` y el jefe quedaban inalcanzables. La comprobación en consola real (`WriteConsoleInputW`) detectó que la cola de repeticiones movía 12 columnas después de soltar `D`; `Controlador.leer_tecla()` ahora drena el frame completo y el sobrepaso quedó en 3 columnas (un paso), con 4 disparos/s confirmados en TTY.
 - **Softlock por descenso**: `Enemigo.mover()` limita Y a `alto - MARGEN_DESCENSO_ENEMIGOS` (`entidades/enemigo.py:31-36`). En 70×25 el tope es `18 - 6 = 12`, la fila más baja que alcanza un misil lanzado desde `alto - 4`. La horda sigue zigzagueando pero siempre conserva una celda impactable; las bombas enemigas vuelven a nacer dentro del área.
 - **Jefe inalcanzable**: `FabricaEnemigos.crear_formacion(ancho, nivel, alto)` calcula `y_jefe = min(17, alto - MARGEN_DESCENSO_ENEMIGOS)` (`entidades/fabrica_enemigos.py:64-77`), por lo que en 70×25 nace en `y = 12`, con sus 4 filas visibles (`sistema/pantalla.py:244-245`) y 3 impactos en la misma columna lo eliminan.
 - **Temporizadores a 0**: `reiniciar_partida()` usa una sola marca `time.monotonic()` para los cuatro temporizadores (`sistema/juego.py:77-108`), así que la primera partida no se mueve/dispara en el primer frame y la segunda hereda el mismo estado limpio.

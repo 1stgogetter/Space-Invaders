@@ -24,30 +24,41 @@ class Controlador:
                 break
 
     def leer_tecla(self):
-        tecla = self.leer_tecla_cruda()
 
-        if tecla in (ord("w"), ord("W"), curses.KEY_UP):
-            return "ARRIBA"
+        accion = None
 
-        elif tecla in (ord("s"), ord("S"), curses.KEY_DOWN):
-            return "ABAJO"
+        # Drenar todas las teclas pendientes del frame. El sistema opera
+        # mas rapido que los 20 fps del juego: si solo se leyera una tecla,
+        # la cola de repeticiones seguiria moviendo al jugador tras soltarla.
+        while True:
 
-        elif tecla in (ord("a"), ord("A"), curses.KEY_LEFT):
-            return "IZQUIERDA"
+            tecla = self.leer_tecla_cruda()
 
-        elif tecla in (ord("d"), ord("D"), curses.KEY_RIGHT):
-            return "DERECHA"
+            if tecla == -1:
+                break
 
-        elif tecla == ord(" "):
-            return "DISPARAR"
+            if tecla in (ord("w"), ord("W"), curses.KEY_UP):
+                accion = "ARRIBA"
 
-        elif tecla in (curses.KEY_ENTER, 10, 13):
-            return "CONFIRMAR"
+            elif tecla in (ord("s"), ord("S"), curses.KEY_DOWN):
+                accion = "ABAJO"
 
-        elif tecla in (ord("b"), ord("B")):
-            return "BOMBA"
+            elif tecla in (ord("a"), ord("A"), curses.KEY_LEFT):
+                accion = "IZQUIERDA"
 
-        elif tecla in (ord("q"), ord("Q")):
-            return "SALIR"
+            elif tecla in (ord("d"), ord("D"), curses.KEY_RIGHT):
+                accion = "DERECHA"
 
-        return None
+            elif tecla == ord(" "):
+                accion = "DISPARAR"
+
+            elif tecla in (curses.KEY_ENTER, 10, 13):
+                accion = "CONFIRMAR"
+
+            elif tecla in (ord("b"), ord("B")):
+                accion = "BOMBA"
+
+            elif tecla in (ord("q"), ord("Q")):
+                accion = "SALIR"
+
+        return accion
